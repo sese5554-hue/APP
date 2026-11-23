@@ -198,7 +198,22 @@
           : '날짜 정보 없음';
         const details = document.createElement('p');
         details.textContent = `${storageLabel} · ${consumedAt}에 먹었어요`;
-        card.append(name, details);
+        const actions = document.createElement('div');
+        actions.className = 'card-actions';
+        const repurchase = document.createElement('button');
+        repurchase.className = 'consume-action';
+        repurchase.type = 'button';
+        repurchase.textContent = '재구매';
+        repurchase.setAttribute('aria-label', `${item.name} 재구매 페이지 열기`);
+        repurchase.addEventListener('click', () => openRepurchasePage(item.name));
+        const remove = document.createElement('button');
+        remove.className = 'delete-action';
+        remove.type = 'button';
+        remove.textContent = '삭제';
+        remove.setAttribute('aria-label', `${item.name} 기록 삭제`);
+        remove.addEventListener('click', () => deleteItem(item));
+        actions.append(repurchase, remove);
+        card.append(name, details, actions);
         content.append(card);
       });
       return;
@@ -272,6 +287,10 @@
 
   function escapeHtml(value) {
     return value.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+  }
+
+  function openRepurchasePage(name) {
+    window.open(`https://www.coupang.com/np/search?q=${encodeURIComponent(name)}`, '_blank', 'noopener');
   }
 
   async function load() {
