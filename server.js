@@ -2,11 +2,14 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const axios = require('axios');
+const crypto = require('crypto');
+const { promisify } = require('util');
 const path = require('path');
 const pool = require('./db');
 const localStore = require('./local-store');
 
 const app = express();
+const scrypt = promisify(crypto.scrypt);
 app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'web')));
@@ -39,36 +42,101 @@ function canUseLocalStore(error) {
   return unavailable;
 }
 
+function hashToken(token) {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+async function issueSession(user) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const expiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
+  await localStore.addSession(hashToken(token), user.id, expiresAt);
+  return { token, user: { id: user.id, email: user.email, nickname: user.nickname } };
+}
+
+async function requireAuth(req, res, next) {
+  const value = req.get('authorization') || '';
+  const token = value.startsWith('Bearer ') ? value.slice(7) : '';
+  if (!token) return res.status(401).json({ error: 'Please sign in to continue.' });
+  try {
+    const user = await localStore.findSession(hashToken(token));
+    if (!user) return res.status(401).json({ error: 'Your session expired. Please sign in again.' });
+    req.user = user;
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+}
+
 app.get('/api/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
-    return res.json({ status: 'ok', storage: 'mariadb' });
+    return res.json({ status: 'ok', storage: 'mariadb', apiVersion: 'history-v1' });
   } catch (error) {
     if (canUseLocalStore(error)) {
-      return res.json({ status: 'ok', storage: 'local-json' });
+      return res.json({ status: 'ok', storage: 'local-json', apiVersion: 'history-v1' });
     }
     return res.status(503).json({ status: 'error' });
   }
 });
 
-app.post('/api/ingredients', async (req, res) => {
-  const { userId, name, storageType, expireDate } = req.body || {};
-  if (typeof name !== 'string' || !name.trim()) return res.status(400).json({ error: 'name은 공백일 수 없습니다.' });
-  if (!Number.isInteger(Number(userId)) || Number(userId) <= 0) return res.status(400).json({ error: '유효한 userId가 필요합니다.' });
-  if (!storageTypes.includes(storageType)) return res.status(400).json({ error: '유효하지 않은 storageType입니다.' });
-  if (typeof expireDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(expireDate) || Number.isNaN(Date.parse(`${expireDate}T00:00:00Z`))) return res.status(400).json({ error: 'expireDate는 YYYY-MM-DD 형식이어야 합니다.' });
+app.post('/api/auth/signup', async (req, res) => {
+  const { email, nickname, password } = req.body || {};
+  const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) return res.status(400).json({ error: 'Enter a valid email address.' });
+  if (typeof nickname !== 'string' || !nickname.trim() || nickname.trim().length > 30) return res.status(400).json({ error: 'Name must be between 1 and 30 characters.' });
+  if (typeof password !== 'string' || password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters.' });
   try {
-    const [result] = await pool.execute('INSERT INTO ingredients (user_id,name,storage_type,expire_date) VALUES (?,?,?,?)', [Number(userId), name.trim(), storageType, expireDate]);
-    const [rows] = await pool.execute('SELECT ingredient_id,user_id,name,storage_type,expire_date,is_consumed,created_at FROM ingredients WHERE ingredient_id=?', [result.insertId]);
-    return res.status(201).json({ ...rows[0], dDay: dDay(rows[0].expire_date) });
+    const passwordSalt = crypto.randomBytes(16).toString('hex');
+    const passwordHash = (await scrypt(password, passwordSalt, 64)).toString('hex');
+    const user = await localStore.addUser({ email: normalizedEmail, nickname, passwordSalt, passwordHash });
+    if (!user) return res.status(409).json({ error: 'An account with this email already exists.' });
+    return res.status(201).json(await issueSession(user));
   } catch (error) {
-    if (error.code === 'ER_NO_REFERENCED_ROW_2') return res.status(400).json({ error: '존재하지 않는 userId입니다.' });
-    if (canUseLocalStore(error)) {
-      const ingredient = await localStore.addIngredient({ userId, name, storageType, expireDate });
-      return res.status(201).json({ ...ingredient, dDay: dDay(ingredient.expire_date) });
-    }
     console.error(error);
-    return res.status(500).json({ error: '식재료를 생성하지 못했습니다.' });
+    return res.status(500).json({ error: 'Could not create your account.' });
+  }
+});
+
+app.post('/api/auth/login', async (req, res) => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  try {
+    const user = await localStore.findUserByEmail(email);
+    if (!user || !password) return res.status(401).json({ error: 'Email or password is incorrect.' });
+    const passwordHash = (await scrypt(password, user.passwordSalt, 64)).toString('hex');
+    const expected = Buffer.from(user.passwordHash, 'hex');
+    const actual = Buffer.from(passwordHash, 'hex');
+    if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+      return res.status(401).json({ error: 'Email or password is incorrect.' });
+    }
+    return res.json(await issueSession(user));
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ error: 'Could not sign in.' });
+  }
+});
+
+app.get('/api/auth/me', requireAuth, (req, res) => res.json({ user: req.user }));
+app.post('/api/auth/logout', requireAuth, async (req, res) => {
+  const token = req.get('authorization').slice(7);
+  await localStore.removeSession(hashToken(token));
+  return res.json({ loggedOut: true });
+});
+
+app.use('/api/ingredients', requireAuth);
+app.use('/api/recipes', requireAuth);
+
+app.post('/api/ingredients', async (req, res) => {
+  const { name, storageType, expireDate } = req.body || {};
+  if (typeof name !== 'string' || !name.trim()) return res.status(400).json({ error: 'Ingredient name is required.' });
+  if (!storageTypes.includes(storageType)) return res.status(400).json({ error: 'Invalid storage type.' });
+  if (typeof expireDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(expireDate) || Number.isNaN(Date.parse(expireDate + 'T00:00:00Z'))) return res.status(400).json({ error: 'Expiration date must use YYYY-MM-DD.' });
+  try {
+    const ingredient = await localStore.addIngredient({ userId: req.user.id, name, storageType, expireDate });
+    return res.status(201).json({ ...ingredient, dDay: dDay(ingredient.expire_date) });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ error: 'Could not add ingredient.' });
   }
 });
 
@@ -82,7 +150,7 @@ app.put('/api/ingredients/:id', async (req, res) => {
 
   try {
     if (id < 0) {
-      const ingredient = await localStore.updateIngredient(id, { name, storageType, expireDate });
+      const ingredient = await localStore.updateIngredient(id, req.user.id, { name, storageType, expireDate });
       if (!ingredient) return res.status(404).json({ error: 'Ingredient not found.' });
       return res.json({ ...ingredient, dDay: dDay(ingredient.expire_date) });
     }
@@ -102,7 +170,7 @@ app.put('/api/ingredients/:id', async (req, res) => {
     return res.json({ ...rows[0], dDay: dDay(rows[0].expire_date) });
   } catch (error) {
     if (canUseLocalStore(error)) {
-      const ingredient = await localStore.updateIngredient(id, { name, storageType, expireDate });
+      const ingredient = await localStore.updateIngredient(id, req.user.id, { name, storageType, expireDate });
       if (!ingredient) return res.status(404).json({ error: 'Ingredient not found.' });
       return res.json({ ...ingredient, dDay: dDay(ingredient.expire_date) });
     }
@@ -111,24 +179,25 @@ app.put('/api/ingredients/:id', async (req, res) => {
   }
 });
 
-app.get('/api/ingredients', async (req, res) => {
-  const { userId, storageType } = req.query;
-  if (!Number.isInteger(Number(userId)) || Number(userId) <= 0) return res.status(400).json({ error: '유효한 userId가 필요합니다.' });
-  if (storageType !== undefined && !storageTypes.includes(storageType)) return res.status(400).json({ error: '유효하지 않은 storageType입니다.' });
+app.get('/api/ingredients/history', async (req, res) => {
   try {
-    let sql = 'SELECT ingredient_id,user_id,name,storage_type,expire_date,is_consumed,created_at FROM ingredients WHERE user_id=? AND is_consumed=FALSE';
-    const params = [Number(userId)];
-    if (storageType) { sql += ' AND storage_type=?'; params.push(storageType); }
-    sql += ' ORDER BY expire_date ASC';
-    const [rows] = await pool.execute(sql, params);
-    return res.json(rows.map(row => ({ ...row, dDay: dDay(row.expire_date) })));
+    const rows = await localStore.listHistory(req.user.id);
+    return res.json(rows.map((row) => ({ ...row, dDay: dDay(row.expire_date) })));
   } catch (error) {
-    if (canUseLocalStore(error)) {
-      const rows = await localStore.listIngredients(userId, storageType);
-      return res.json(rows.map((row) => ({ ...row, dDay: dDay(row.expire_date) })));
-    }
     console.error(error);
-    return res.status(500).json({ error: '???? ???? ?????.' });
+    return res.status(500).json({ error: 'Could not load consumed ingredient history.' });
+  }
+});
+
+app.get('/api/ingredients', async (req, res) => {
+  const { storageType } = req.query;
+  if (storageType !== undefined && !storageTypes.includes(storageType)) return res.status(400).json({ error: 'Invalid storage type.' });
+  try {
+    const rows = await localStore.listIngredients(req.user.id, storageType);
+    return res.json(rows.map((row) => ({ ...row, dDay: dDay(row.expire_date) })));
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ error: 'Could not load ingredients.' });
   }
 });
 
@@ -136,7 +205,7 @@ app.patch('/api/ingredients/:id/consume', async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id === 0) return res.status(400).json({ error: '유효한 식재료 id가 필요합니다.' });
   if (id < 0) {
-    const name = await localStore.consumeIngredient(id);
+    const name = await localStore.consumeIngredient(id, req.user.id);
     if (name === null) return res.status(404).json({ error: 'Ingredient not found.' });
     return res.json({ isConsumed: true, repurchaseUrl: `https://www.coupang.com/np/search?q=${encodeURIComponent(name)}` });
   }
@@ -147,7 +216,7 @@ app.patch('/api/ingredients/:id/consume', async (req, res) => {
     return res.json({ isConsumed: true, repurchaseUrl: `https://www.coupang.com/np/search?q=${encodeURIComponent(rows[0].name)}` });
   } catch (error) {
     if (canUseLocalStore(error)) {
-      const name = await localStore.consumeIngredient(id);
+      const name = await localStore.consumeIngredient(id, req.user.id);
       if (name === null) return res.status(404).json({ error: 'Ingredient not found.' });
       return res.json({ isConsumed: true, repurchaseUrl: `https://www.coupang.com/np/search?q=${encodeURIComponent(name)}` });
     }
@@ -160,7 +229,7 @@ app.delete('/api/ingredients/:id', async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id === 0) return res.status(400).json({ error: '유효한 식재료 id가 필요합니다.' });
   if (id < 0) {
-    const deleted = await localStore.deleteIngredient(id);
+    const deleted = await localStore.deleteIngredient(id, req.user.id);
     if (!deleted) return res.status(404).json({ error: 'Ingredient not found.' });
     return res.json({ deleted: true });
   }
@@ -170,7 +239,7 @@ app.delete('/api/ingredients/:id', async (req, res) => {
     return res.json({ deleted: true });
   } catch (error) {
     if (canUseLocalStore(error)) {
-      const deleted = await localStore.deleteIngredient(id);
+      const deleted = await localStore.deleteIngredient(id, req.user.id);
       if (!deleted) return res.status(404).json({ error: 'Ingredient not found.' });
       return res.json({ deleted: true });
     }

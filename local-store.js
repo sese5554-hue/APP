@@ -99,6 +99,14 @@ async function listIngredients(userId, storageType) {
     .map((item) => ({ ...item }));
 }
 
+async function listHistory(userId) {
+  const store = await readStore();
+  return store.ingredients
+    .filter((item) => item.user_id === Number(userId) && Boolean(item.is_consumed))
+    .sort((a, b) => String(b.consumed_at || '').localeCompare(String(a.consumed_at || '')))
+    .map((item) => ({ ...item }));
+}
+
 function addIngredient({ userId, name, storageType, expireDate }) {
   return updateStore((store) => {
     const ingredient = {
@@ -115,20 +123,20 @@ function addIngredient({ userId, name, storageType, expireDate }) {
   });
 }
 
-function deleteIngredient(id) {
+function deleteIngredient(id, userId) {
   return updateStore((store) => {
     const previousLength = store.ingredients.length;
     store.ingredients = store.ingredients.filter(
-      (item) => item.ingredient_id !== Number(id),
+      (item) => item.ingredient_id !== Number(id) || item.user_id !== Number(userId),
     );
     return store.ingredients.length !== previousLength;
   });
 }
 
-function updateIngredient(id, { name, storageType, expireDate }) {
+function updateIngredient(id, userId, { name, storageType, expireDate }) {
   return updateStore((store) => {
     const ingredient = store.ingredients.find(
-      (item) => item.ingredient_id === Number(id) && !item.is_consumed,
+      (item) => item.ingredient_id === Number(id) && item.user_id === Number(userId) && !item.is_consumed,
     );
     if (!ingredient) return null;
     ingredient.name = name.trim();
@@ -138,13 +146,14 @@ function updateIngredient(id, { name, storageType, expireDate }) {
   });
 }
 
-function consumeIngredient(id) {
+function consumeIngredient(id, userId) {
   return updateStore((store) => {
     const ingredient = store.ingredients.find(
-      (item) => item.ingredient_id === Number(id),
+      (item) => item.ingredient_id === Number(id) && item.user_id === Number(userId),
     );
     if (!ingredient) return null;
     ingredient.is_consumed = 1;
+    ingredient.consumed_at = new Date().toISOString();
     return ingredient.name;
   });
 }
@@ -176,6 +185,7 @@ module.exports = {
   findSession,
   removeSession,
   listIngredients,
+  listHistory,
   addIngredient,
   updateIngredient,
   deleteIngredient,

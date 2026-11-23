@@ -6,6 +6,11 @@
   let demoMode = false;
   let demoId = -11;
   let editingItem = null;
+  let authMode = 'login';
+  let authUser = null;
+  let activePage = 'home';
+  let historyItems = [];
+  let historyError = null;
   let loadVersion = 0;
   const pending = new Set();
   let toastTimer;
@@ -13,6 +18,8 @@
   const toast = document.querySelector('#toast');
   const addDialog = document.querySelector('#add-dialog');
   const recipeDialog = document.querySelector('#recipe-dialog');
+  const authScreen = document.querySelector('#auth-screen');
+  const appScreen = document.querySelector('#app-screen');
 
   function dateOffset(days) {
     const date = new Date();
@@ -54,16 +61,29 @@
   }
 
   async function request(url, options = {}) {
+    const token = localStorage.getItem('clean-plate-token');
     const response = await fetch(`${api}${url}`, {
       ...options,
-      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(options.headers || {}) },
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || `요청 실패 (${response.status})`);
     return data;
   }
 
+  async function loadAllItems() {
+    return request('/api/ingredients');
+  }
+
   function render() {
+    appScreen.dataset.page = activePage;
+    document.querySelectorAll('#bottom-nav button').forEach(button => {
+      button.classList.toggle('active', button.dataset.page === activePage);
+    });
+    if (activePage !== 'home') {
+      renderSecondaryPage();
+      return;
+    }
     document.querySelectorAll('.tab').forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.storage === storage)));
     document.querySelector('#total-count').textContent = `${items.length}개`;
     document.querySelector('#urgent-count').textContent = `${items.filter(item => Number(item.dDay) >= 0 && Number(item.dDay) <= 3).length}개`;
@@ -93,6 +113,117 @@
       content.append(empty);
     }
     visible.forEach(item => content.append(makeCard(item)));
+  }
+
+  function renderSecondaryPage() {
+    content.replaceChildren();
+    const heading = document.querySelector('#section-title');
+    const count = document.querySelector('#item-count');
+
+    if (activePage === 'recipes') {
+      heading.textContent = '레시피';
+      count.textContent = '보유한 식재료로 만들 수 있는 메뉴를 찾아보세요.';
+      const page = document.createElement('div');
+      page.className = 'recipes-page';
+      const title = document.createElement('h2');
+      title.textContent = '무엇을 만들어 볼까요?';
+      const description = document.createElement('p');
+      description.textContent = '식재료를 고르면 어울리는 레시피를 추천해 드려요.';
+      page.append(title, description);
+      if (!items.length) {
+        const empty = document.createElement('p');
+        empty.className = 'page-empty';
+        empty.textContent = '먼저 식재료를 등록해 주세요.';
+        page.append(empty);
+      }
+      items.forEach(item => {
+        const card = document.createElement('article');
+        card.className = 'ingredient-card';
+        const name = document.createElement('h3');
+        name.textContent = item.name;
+        const details = document.createElement('p');
+        details.textContent = `${labels[item.storage_type]} · ${String(item.expire_date).slice(0, 10)}까지`;
+        const button = document.createElement('button');
+        button.className = 'consume-action';
+        button.type = 'button';
+        button.textContent = '레시피 추천';
+        button.addEventListener('click', () => showRecipes(item));
+        card.append(name, details, button);
+        page.append(card);
+      });
+      content.append(page);
+      return;
+    }
+
+    if (activePage === 'expiring') {
+      heading.textContent = '유통기한 임박';
+      const urgentItems = items.filter(item => Number(item.dDay) <= 3);
+      count.textContent = `${urgentItems.length}개 식재료가 3일 이내에 만료돼요.`;
+      if (!urgentItems.length) {
+        const empty = document.createElement('p');
+        empty.className = 'page-empty';
+        empty.textContent = '지금은 유통기한이 임박한 식재료가 없어요.';
+        content.append(empty);
+      } else {
+        urgentItems.forEach(item => content.append(makeCard(item)));
+      }
+      return;
+    }
+
+    if (activePage === 'history') {
+      heading.textContent = '먹은 기록';
+      count.textContent = `지금까지 ${historyItems.length}개 식재료를 기록했어요.`;
+      if (historyError) {
+        const error = document.createElement('p');
+        error.className = 'page-empty';
+        error.textContent = `기록을 불러오지 못했어요: ${historyError}`;
+        content.append(error);
+        return;
+      }
+      if (!historyItems.length) {
+        const empty = document.createElement('p');
+        empty.className = 'page-empty';
+        empty.textContent = '아직 먹은 식재료가 없어요.';
+        content.append(empty);
+        return;
+      }
+      historyItems.forEach(item => {
+        const card = document.createElement('article');
+        card.className = 'ingredient-card';
+        const name = document.createElement('h3');
+        name.textContent = item.name;
+        const storageLabel = labels[item.storage_type] || '보관';
+        const consumedAt = item.consumed_at
+          ? new Date(item.consumed_at).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
+          : '날짜 정보 없음';
+        const details = document.createElement('p');
+        details.textContent = `${storageLabel} · ${consumedAt}에 먹었어요`;
+        card.append(name, details);
+        content.append(card);
+      });
+      return;
+    }
+
+    heading.textContent = '내 정보';
+    count.textContent = '계정과 앱 설정을 관리해요.';
+    const page = document.createElement('div');
+    page.className = 'profile-page';
+    const card = document.createElement('section');
+    card.className = 'profile-card';
+    const title = document.createElement('h2');
+    title.textContent = authUser?.nickname || '사용자';
+    const email = document.createElement('p');
+    email.textContent = authUser?.email || '';
+    const summary = document.createElement('p');
+    summary.textContent = `등록된 식재료 ${items.length}개`;
+    const logout = document.createElement('button');
+    logout.className = 'primary-button';
+    logout.type = 'button';
+    logout.textContent = '로그아웃';
+    logout.addEventListener('click', signOut);
+    card.append(title, email, summary, logout);
+    page.append(card);
+    content.append(page);
   }
 
   function makeCard(item) {
@@ -146,23 +277,93 @@
   async function load() {
     const version = ++loadVersion;
     const selectedStorage = storage;
+    if (activePage === 'history') historyError = null;
     if (demoMode) {
-      items = [...demoData[storage]].sort((a, b) => a.expire_date.localeCompare(b.expire_date));
+      if (activePage === 'history') {
+        historyItems = [];
+        items = [];
+        render();
+        return;
+      }
+      const available = activePage === 'home'
+        ? demoData[storage]
+        : Object.values(demoData).flat();
+      items = [...available].sort((a, b) => a.expire_date.localeCompare(b.expire_date));
       render();
       return;
     }
     content.innerHTML = '<div class="empty-state"><div class="empty-icon">⏳</div><h3>식재료를 불러오는 중이에요</h3></div>';
     try {
-      const result = await request(`/api/ingredients?userId=1&storageType=${selectedStorage}`);
+      const result = activePage === 'history'
+        ? await request('/api/ingredients/history')
+        : activePage === 'home'
+          ? await request(`/api/ingredients?storageType=${selectedStorage}`)
+          : await loadAllItems();
       if (version !== loadVersion) return;
-      items = result;
+      if (activePage === 'history') {
+        historyItems = result;
+        items = [];
+      } else {
+        items = result;
+      }
       render();
     } catch (error) {
       if (version !== loadVersion) return;
+      if (activePage === 'history') {
+        historyError = error.message;
+        historyItems = [];
+        render();
+        return;
+      }
       demoMode = true;
       items = demoData[storage];
       render();
       showToast('백엔드에 연결할 수 없어 테스트 예시를 보여드려요.');
+    }
+  }
+
+  function setAuthMode(mode) {
+    authMode = mode;
+    const isSignup = mode === 'signup';
+    document.querySelector('#auth-title').textContent = isSignup ? '회원가입' : '로그인';
+    document.querySelector('#auth-description').textContent = isSignup
+      ? '새 계정을 만들고 나만의 식재료 목록을 관리하세요.'
+      : '계정에 로그인하고 냉장고를 관리하세요.';
+    document.querySelector('#auth-submit').textContent = isSignup ? '회원가입' : '로그인';
+    document.querySelector('#nickname-field').hidden = !isSignup;
+    document.querySelector('#auth-nickname').required = isSignup;
+    document.querySelector('#auth-password').autocomplete = isSignup ? 'new-password' : 'current-password';
+    document.querySelectorAll('[data-auth-mode]').forEach(button => {
+      button.classList.toggle('active', button.dataset.authMode === mode);
+    });
+    document.querySelector('#auth-error').hidden = true;
+  }
+
+  async function signOut() {
+    try { await request('/api/auth/logout', { method: 'POST' }); } catch (_) {}
+    localStorage.removeItem('clean-plate-token');
+    authUser = null;
+    items = [];
+    appScreen.hidden = true;
+    authScreen.hidden = false;
+    setAuthMode('login');
+  }
+
+  async function boot() {
+    const token = localStorage.getItem('clean-plate-token');
+    if (!token) {
+      authScreen.hidden = false;
+      return;
+    }
+    try {
+      const result = await request('/api/auth/me');
+      authUser = result.user;
+      authScreen.hidden = true;
+      appScreen.hidden = false;
+      await load();
+    } catch (_) {
+      localStorage.removeItem('clean-plate-token');
+      authScreen.hidden = false;
     }
   }
 
@@ -293,6 +494,46 @@
     load();
   }));
   document.querySelector('#refresh').addEventListener('click', load);
+  document.querySelectorAll('[data-auth-mode]').forEach(button => {
+    button.addEventListener('click', () => setAuthMode(button.dataset.authMode));
+  });
+  document.querySelector('#auth-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = document.querySelector('#auth-submit');
+    const errorElement = document.querySelector('#auth-error');
+    button.disabled = true;
+    errorElement.hidden = true;
+    const payload = {
+      email: document.querySelector('#auth-email').value.trim(),
+      password: document.querySelector('#auth-password').value,
+    };
+    if (authMode === 'signup') payload.nickname = document.querySelector('#auth-nickname').value.trim();
+    try {
+      const result = await request(authMode === 'signup' ? '/api/auth/signup' : '/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      localStorage.setItem('clean-plate-token', result.token);
+      authUser = result.user;
+      authScreen.hidden = true;
+      appScreen.hidden = false;
+      activePage = 'home';
+      demoMode = false;
+      await load();
+    } catch (error) {
+      errorElement.textContent = error.message;
+      errorElement.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  });
+  document.querySelectorAll('#bottom-nav [data-page]').forEach(button => {
+    button.addEventListener('click', () => {
+      activePage = button.dataset.page;
+      load();
+    });
+  });
+
   document.querySelector('#add-open').addEventListener('click', openAdd);
   document.querySelector('#add-inline').addEventListener('click', openAdd);
   document.querySelector('#search').addEventListener('input', render);
@@ -352,7 +593,7 @@
       document.querySelector('#ingredient-dialog-label').textContent = 'ADD INGREDIENT';
       document.querySelector('#ingredient-dialog-title').textContent = '식재료 등록';
       button.textContent = '등록하기';
-      showToast(wasEditing ? '???? ?????' : '???? ?????');
+      showToast(wasEditing ? '식재료를 수정했어요' : '식재료를 등록했어요');
       await load();
     } catch (error) {
       showToast(error.message);
@@ -361,5 +602,6 @@
     }
   });
 
-  load();
+  setAuthMode('login');
+  boot();
 })();

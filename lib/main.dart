@@ -3,7 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
-import 'screens/home_screen.dart';
+import 'screens/app_navigation.dart';
+import 'services/auth_service.dart';
 import 'services/notification_service.dart';
 
 Future<void> main() async {
@@ -14,6 +15,7 @@ Future<void> main() async {
   } catch (_) {
     // Local notifications are unavailable in the web preview.
   }
+  await AuthService.instance.restoreSession();
   runApp(const CleanPlateApp());
 }
 
@@ -111,7 +113,7 @@ class CleanPlateApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: const [Locale('ko', 'KR'), Locale('en', 'US')],
-      home: const HomeScreen(),
+      home: const AuthGate(),
     );
   }
 }

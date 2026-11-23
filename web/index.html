@@ -5,10 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7faf7">
   <title>오늘도 완식</title>
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/style.css?v=history-v1">
 </head>
 <body>
-  <main class="app-shell">
+  <main id="auth-screen" class="auth-shell" hidden>
+    <section class="auth-card">
+      <p class="eyebrow">CLEAN PLATE TODAY</p>
+      <h1 id="auth-title">로그인</h1>
+      <p id="auth-description">계정에 로그인하고 냉장고를 관리하세요.</p>
+      <div class="auth-switch">
+        <button type="button" data-auth-mode="login" class="active">로그인</button>
+        <button type="button" data-auth-mode="signup">회원가입</button>
+      </div>
+      <form id="auth-form">
+        <label id="nickname-field" hidden>이름<input id="auth-nickname" maxlength="30" autocomplete="name"></label>
+        <label>이메일<input id="auth-email" type="email" autocomplete="email" required></label>
+        <label>비밀번호<input id="auth-password" type="password" minlength="8" autocomplete="current-password" required></label>
+        <button id="auth-submit" class="primary-button" type="submit">로그인</button>
+      </form>
+      <p id="auth-error" class="auth-error" role="alert" hidden></p>
+      <p class="auth-note">계정과 식재료는 이 기기의 로컬 저장소에 저장됩니다.</p>
+    </section>
+  </main>
+  <main id="app-screen" class="app-shell" hidden>
     <header class="topbar">
       <div class="brand-mark" aria-hidden="true">✳</div>
       <div><p class="eyebrow">CLEAN PLATE TODAY</p><h1>오늘도 완식</h1></div>
@@ -35,6 +54,13 @@
     <section class="list-heading"><div><h2 id="section-title">냉장 보관</h2><p id="item-count">식재료를 불러오는 중이에요</p></div><button class="refresh-button" id="refresh" aria-label="새로고침">↻</button></section>
     <section id="content" class="content" aria-live="polite"></section>
     <button class="fab" id="add-open" aria-label="식재료 등록"><span>＋</span><span>식재료 등록</span></button>
+    <nav id="bottom-nav" class="bottom-nav" aria-label="&#xC8FC;&#xC694; &#xBA54;&#xB274;">
+      <button type="button" data-page="home" class="active"><span>&#x1F3E0;</span><small>&#xC2DD;&#xC7AC;&#xB8CC;</small></button>
+      <button type="button" data-page="recipes"><span>&#x1F373;</span><small>&#xB808;&#xC2DC;&#xD53C;</small></button>
+      <button type="button" data-page="expiring"><span>&#x23F0;</span><small>&#xC784;&#xBC15;</small></button>
+      <button type="button" data-page="history"><span>&#x1F4D6;</span><small>&#xAE30;&#xB85D;</small></button>
+      <button type="button" data-page="profile"><span>&#x1F464;</span><small>&#xB0B4; &#xC815;&#xBCF4;</small></button>
+    </nav>
     <footer>오늘도 완식 · 냉장고를 가볍게, 식탁은 맛있게</footer>
   </main>
 
@@ -53,6 +79,6 @@
     <div class="dialog-content"><button type="button" class="close-button" data-close="recipe-dialog" aria-label="닫기">×</button><div id="recipe-content"></div></div>
   </dialog>
   <div id="toast" class="toast" role="status"></div>
-  <script src="/app.js" defer></script>
+  <script src="/app.js?v=history-v1" defer></script>
 </body>
 </html>

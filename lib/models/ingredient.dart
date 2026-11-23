@@ -6,6 +6,7 @@ class Ingredient {
     required this.storageType,
     required this.expireDate,
     required this.dDay,
+    this.consumedAt,
   });
 
   final int id;
@@ -14,6 +15,7 @@ class Ingredient {
   final String storageType;
   final DateTime expireDate;
   final int dDay;
+  final String? consumedAt;
 
   factory Ingredient.fromJson(Map<String, dynamic> json) {
     return Ingredient(
@@ -23,6 +25,7 @@ class Ingredient {
       storageType: json['storage_type'] as String,
       expireDate: DateTime.parse(json['expire_date'].toString().substring(0, 10)),
       dDay: (json['dDay'] as num).toInt(),
+      consumedAt: json['consumed_at']?.toString(),
     );
   }
 }
