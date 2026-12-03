@@ -33,6 +33,7 @@ migrate_working_dir/
 /build/
 /coverage/
 /data/
+node_modules/
 
 # Symbolication related
 app.*.symbols

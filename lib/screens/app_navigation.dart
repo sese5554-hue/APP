@@ -75,7 +75,9 @@ class _AuthScreenState extends State<AuthScreen> {
   String _messageFor(Object error) {
     if (error is DioException) {
       final data = error.response?.data;
-      if (data is Map && data['error'] is String) return data['error'] as String;
+      if (data is Map && data['error'] is String) {
+        return data['error'] as String;
+      }
       return error.message ?? '서버에 연결할 수 없습니다.';
     }
     return error.toString();
@@ -112,7 +114,8 @@ class _AuthScreenState extends State<AuthScreen> {
               const SizedBox(height: 8),
               Text(title,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+                  style: const TextStyle(
+                      fontSize: 28, fontWeight: FontWeight.w800)),
               const SizedBox(height: 24),
               SegmentedButton<bool>(
                 segments: const [
@@ -135,9 +138,10 @@ class _AuthScreenState extends State<AuthScreen> {
                         controller: _nameController,
                         textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(labelText: '이름'),
-                        validator: (value) => value == null || value.trim().isEmpty
-                            ? '이름을 입력해 주세요.'
-                            : null,
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
+                                ? '이름을 입력해 주세요.'
+                                : null,
                       ),
                       const SizedBox(height: 14),
                     ],
@@ -146,9 +150,10 @@ class _AuthScreenState extends State<AuthScreen> {
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(labelText: '이메일'),
-                      validator: (value) => value == null || !value.contains('@')
-                          ? '이메일을 확인해 주세요.'
-                          : null,
+                      validator: (value) =>
+                          value == null || !value.contains('@')
+                              ? '이메일을 확인해 주세요.'
+                              : null,
                     ),
                     const SizedBox(height: 14),
                     TextFormField(
@@ -156,7 +161,8 @@ class _AuthScreenState extends State<AuthScreen> {
                       obscureText: true,
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) => _submit(),
-                      decoration: const InputDecoration(labelText: '비밀번호 (8자 이상)'),
+                      decoration:
+                          const InputDecoration(labelText: '비밀번호 (8자 이상)'),
                       validator: (value) => value == null || value.length < 8
                           ? '비밀번호를 8자 이상 입력해 주세요.'
                           : null,
@@ -173,7 +179,8 @@ class _AuthScreenState extends State<AuthScreen> {
                         child: _busy
                             ? const SizedBox.square(
                                 dimension: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
                               )
                             : Text(title),
                       ),
@@ -199,11 +206,11 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _index = 0;
   late final List<Widget> _pages = [
-    HomeScreen(),
-    RecipesScreen(),
-    ExpiringScreen(),
-    HistoryScreen(),
-    ProfileScreen(),
+    const HomeScreen(),
+    const RecipesScreen(),
+    const ExpiringScreen(),
+    const HistoryScreen(),
+    const ProfileScreen(),
   ];
 
   @override
@@ -219,11 +226,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           if (index == 3) _pages[index] = HistoryScreen(key: UniqueKey());
         }),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.kitchen_outlined), label: '식재료'),
-          NavigationDestination(icon: Icon(Icons.restaurant_menu), label: '레시피'),
+          NavigationDestination(
+              icon: Icon(Icons.kitchen_outlined), label: '식재료'),
+          NavigationDestination(
+              icon: Icon(Icons.restaurant_menu), label: '레시피'),
           NavigationDestination(icon: Icon(Icons.schedule), label: '임박'),
-          NavigationDestination(icon: Icon(Icons.history), label: '\uAE30\uB85D'),
-          NavigationDestination(icon: Icon(Icons.person_outline), label: '내 정보'),
+          NavigationDestination(
+              icon: Icon(Icons.history), label: '\uAE30\uB85D'),
+          NavigationDestination(
+              icon: Icon(Icons.person_outline), label: '내 정보'),
         ],
       ),
     );
@@ -260,7 +271,8 @@ class _RecipesScreenState extends State<RecipesScreen> {
             padding: const EdgeInsets.all(20),
             children: [
               Text(item.name,
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                  style: const TextStyle(
+                      fontSize: 22, fontWeight: FontWeight.bold)),
               const SizedBox(height: 16),
               for (final recipe in recipes) _recipeCard(recipe),
             ],
@@ -283,7 +295,8 @@ class _RecipesScreenState extends State<RecipesScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(recipe.title,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               Text(recipe.ingredients),
               const SizedBox(height: 10),
@@ -299,9 +312,15 @@ class _RecipesScreenState extends State<RecipesScreen> {
         body: FutureBuilder<List<Ingredient>>(
           future: _items,
           builder: (context, snapshot) {
-            if (snapshot.hasError) return const Center(child: Text('식재료를 불러오지 못했습니다.'));
-            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-            if (snapshot.data!.isEmpty) return const Center(child: Text('먼저 식재료를 등록해 주세요.'));
+            if (snapshot.hasError) {
+              return const Center(child: Text('식재료를 불러오지 못했습니다.'));
+            }
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.data!.isEmpty) {
+              return const Center(child: Text('먼저 식재료를 등록해 주세요.'));
+            }
             return ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: snapshot.data!.length,
@@ -310,7 +329,8 @@ class _RecipesScreenState extends State<RecipesScreen> {
                 return Card(
                   child: ListTile(
                     title: Text(item.name),
-                    subtitle: Text('유통기한 ${item.expireDate.toString().substring(0, 10)}'),
+                    subtitle: Text(
+                        '유통기한 ${item.expireDate.toString().substring(0, 10)}'),
                     trailing: IconButton(
                       tooltip: '레시피 추천',
                       icon: const Icon(Icons.restaurant_menu),
@@ -347,21 +367,34 @@ class _ExpiringScreenState extends State<ExpiringScreen> {
         body: FutureBuilder<List<Ingredient>>(
           future: _items,
           builder: (context, snapshot) {
-            if (snapshot.hasError) return const Center(child: Text('식재료를 불러오지 못했습니다.'));
-            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-            final items = snapshot.data!.where((item) => item.dDay <= 3).toList();
-            if (items.isEmpty) return const Center(child: Text('3일 이내에 만료되는 식재료가 없습니다.'));
+            if (snapshot.hasError) {
+              return const Center(child: Text('식재료를 불러오지 못했습니다.'));
+            }
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final items =
+                snapshot.data!.where((item) => item.dDay <= 3).toList();
+            if (items.isEmpty) {
+              return const Center(child: Text('3일 이내에 만료되는 식재료가 없습니다.'));
+            }
             return ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: items.length,
               itemBuilder: (context, index) {
                 final item = items[index];
-                final status = item.dDay < 0 ? '기한 지남' : item.dDay == 0 ? '오늘 만료' : 'D-${item.dDay}';
+                final status = item.dDay < 0
+                    ? '기한 지남'
+                    : item.dDay == 0
+                        ? '오늘 만료'
+                        : 'D-${item.dDay}';
                 return Card(
                   child: ListTile(
-                    leading: const Icon(Icons.warning_amber_rounded, color: Color(0xFFAD7732)),
+                    leading: const Icon(Icons.warning_amber_rounded,
+                        color: Color(0xFFAD7732)),
                     title: Text(item.name),
-                    subtitle: Text('${item.expireDate.toString().substring(0, 10)} · $status'),
+                    subtitle: Text(
+                        '${item.expireDate.toString().substring(0, 10)} · $status'),
                   ),
                 );
               },
@@ -393,9 +426,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
         body: FutureBuilder<List<Ingredient>>(
           future: _history,
           builder: (context, snapshot) {
-            if (snapshot.hasError) return const Center(child: Text('먹은 기록을 불러오지 못했습니다.'));
-            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-            if (snapshot.data!.isEmpty) return const Center(child: Text('아직 먹은 식재료가 없습니다.'));
+            if (snapshot.hasError) {
+              return const Center(child: Text('먹은 기록을 불러오지 못했습니다.'));
+            }
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.data!.isEmpty) {
+              return const Center(child: Text('아직 먹은 식재료가 없습니다.'));
+            }
             return ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: snapshot.data!.length,
@@ -404,10 +443,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 final consumedAt = DateTime.tryParse(item.consumedAt ?? '');
                 final date = consumedAt == null
                     ? '날짜 정보 없음'
-                    : DateFormat('yyyy-MM-dd HH:mm').format(consumedAt.toLocal());
+                    : DateFormat('yyyy-MM-dd HH:mm')
+                        .format(consumedAt.toLocal());
                 return Card(
                   child: ListTile(
-                    leading: const Icon(Icons.check_circle_outline, color: Color(0xFF5D784B)),
+                    leading: const Icon(Icons.check_circle_outline,
+                        color: Color(0xFF5D784B)),
                     title: Text(item.name),
                     subtitle: Text('${item.storageType} · $date'),
                   ),
@@ -433,12 +474,14 @@ class ProfileScreen extends StatelessWidget {
           const CircleAvatar(
             radius: 34,
             backgroundColor: Color(0xFFE8EDDF),
-            child: Icon(Icons.person_outline, size: 34, color: Color(0xFF285B43)),
+            child:
+                Icon(Icons.person_outline, size: 34, color: Color(0xFF285B43)),
           ),
           const SizedBox(height: 16),
           Text(user?['nickname']?.toString() ?? '',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+              style:
+                  const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
           const SizedBox(height: 4),
           Text(user?['email']?.toString() ?? '',
               textAlign: TextAlign.center,

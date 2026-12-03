@@ -1,5 +1,10 @@
 class Recipe {
-  const Recipe({required this.title, required this.ingredients, required this.instructions, this.imageUrl, this.isFallback = false});
+  const Recipe(
+      {required this.title,
+      required this.ingredients,
+      required this.instructions,
+      this.imageUrl,
+      this.isFallback = false});
 
   final String title;
   final String ingredients;

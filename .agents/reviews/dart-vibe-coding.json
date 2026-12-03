@@ -1,0 +1,77 @@
+﻿{
+    "task":  "Redo 13th-week Flutter testing assignment using Dart Vibe Coding skill",
+    "iteration":  4,
+    "remaining_improvements":  [
+                                   "Application follow-up: align AC-02 warning string with PRD.",
+                                   "Application follow-up: assert that blank/whitespace input produces zero API calls."
+                               ],
+    "verification_gaps":  [
+                              "AC-02 API-call suppression is inferred from the early return in code; no test currently observes API call count.",
+                              "Physical-device, camera, and live API-server behavior were outside this assignment verification."
+                          ],
+    "history":  [
+                    {
+                        "iteration":  1,
+                        "checks":  [
+                                       "dart analyze",
+                                       "dart format --output=none --set-exit-if-changed lib test"
+                                   ],
+                        "findings":  [
+                                         "13 analyzer infos across four Dart files.",
+                                         "7 of 12 Dart files required formatting."
+                                     ],
+                        "fixes":  [
+
+                                  ],
+                        "result":  "findings_recorded"
+                    },
+                    {
+                        "iteration":  2,
+                        "checks":  [
+                                       "dart format lib test",
+                                       "dart analyze",
+                                       "flutter test"
+                                   ],
+                        "findings":  [
+                                         "10 flow-control brace infos remained in app_navigation.dart."
+                                     ],
+                        "fixes":  [
+                                      "Formatted all 12 Dart files.",
+                                      "Resolved five const, six brace, one interpolation, and one deprecated color API diagnostic."
+                                  ],
+                        "result":  "findings_recorded"
+                    },
+                    {
+                        "iteration":  3,
+                        "checks":  [
+                                       "dart analyze",
+                                       "dart format --output=none --set-exit-if-changed lib test",
+                                       "flutter test"
+                                   ],
+                        "findings":  [
+
+                                     ],
+                        "fixes":  [
+                                      "Added braces to all remaining flow-control statements."
+                                  ],
+                        "result":  "no_actionable_findings"
+                    },
+                    {
+                        "iteration":  4,
+                        "checks":  [
+                                       "flutter test",
+                                       "dart analyze",
+                                       "dart format --output=none --set-exit-if-changed lib test",
+                                       "Compare PRD AC-02 with widget implementation and assertion"
+                                   ],
+                        "findings":  [
+                                         "The PRD error message uses a space before 해 주세요, while implementation/test omit it.",
+                                         "Current widget test does not observe API call count; blank-only input is covered, whitespace-only input is not."
+                                     ],
+                        "fixes":  [
+                                      "Rewrote assignment report with actual app PRD, AAA, test output, distinction between widget test success and AC failure, and explicit verification limits."
+                                  ],
+                        "result":  "assignment_review_complete_with_application_followups"
+                    }
+                ]
+}

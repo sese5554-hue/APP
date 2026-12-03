@@ -13,6 +13,10 @@ const scrypt = promisify(crypto.scrypt);
 app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'web')));
+app.use(
+  '/vendor/zxing',
+  express.static(path.join(__dirname, 'node_modules/@zxing/browser/umd')),
+);
 
 function dDay(value) {
   const [y, m, d] = String(value).slice(0, 10).split('-').map(Number);
@@ -125,6 +129,40 @@ app.post('/api/auth/logout', requireAuth, async (req, res) => {
 
 app.use('/api/ingredients', requireAuth);
 app.use('/api/recipes', requireAuth);
+
+app.get('/api/products/barcode/:barcode', requireAuth, async (req, res) => {
+  const { barcode } = req.params;
+  if (!/^\d{8,14}$/.test(barcode)) {
+    return res.status(400).json({ error: 'Invalid barcode.' });
+  }
+
+  try {
+    const response = await axios.get(
+      `https://world.openfoodfacts.org/api/v2/product/${barcode}.json`,
+      {
+        params: {
+          fields: 'status,product_name_ko,product_name,product_name_en',
+        },
+        headers: {
+          'User-Agent': 'CleanPlateToday/1.0 (https://github.com/sese5554-hue/APP)',
+        },
+        timeout: 5000,
+      },
+    );
+    const product = response.data?.status === 1 ? response.data.product : null;
+    const name = [
+      product?.product_name_ko,
+      product?.product_name,
+      product?.product_name_en,
+    ].find((value) => typeof value === 'string' && value.trim());
+
+    if (!name) return res.status(404).json({ error: '상품을 찾을 수 없습니다.' });
+    return res.json({ barcode, name: name.trim() });
+  } catch (error) {
+    console.error('Barcode product lookup failed:', error.message);
+    return res.status(502).json({ error: '상품 정보를 조회할 수 없습니다.' });
+  }
+});
 
 app.post('/api/ingredients', async (req, res) => {
   const { name, storageType, expireDate } = req.body || {};

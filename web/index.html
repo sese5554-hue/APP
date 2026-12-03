@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7faf7">
   <title>오늘도 완식</title>
-  <link rel="stylesheet" href="/style.css?v=history-v1">
+  <link rel="stylesheet" href="/style.css?v=barcode-v2">
 </head>
 <body>
   <main id="auth-screen" class="auth-shell" hidden>
@@ -68,17 +68,30 @@
     <form id="add-form" class="dialog-content">
       <button type="button" class="close-button" data-close="add-dialog" aria-label="닫기">×</button>
       <p id="ingredient-dialog-label" class="eyebrow">ADD INGREDIENT</p><h2 id="ingredient-dialog-title">식재료 등록</h2>
+      <button id="barcode-open" class="secondary-button barcode-open" type="button">▦ 바코드로 상품명 입력</button>
       <label>식재료명<input id="ingredient-name" maxlength="50" placeholder="예: 계란" required autofocus></label>
       <label>보관 장소<select id="storage-type"><option value="FRIDGE">냉장</option><option value="FREEZER">냉동</option><option value="ROOM">실온</option></select></label>
+      <p class="barcode-note">바코드는 상품명만 가져와요. 유통기한은 포장지에서 확인해 주세요.</p>
       <label>유통기한<input id="expire-date" type="date" required></label>
       <button id="ingredient-submit" class="primary-button" type="submit">등록하기</button>
     </form>
+  </dialog>
+
+  <dialog id="barcode-dialog" class="dialog barcode-dialog">
+    <div class="dialog-content barcode-dialog-content">
+      <button type="button" class="close-button" data-close="barcode-dialog" aria-label="닫기">×</button>
+      <h2>바코드 스캔</h2>
+      <video id="barcode-video" autoplay muted playsinline></video>
+      <p>상품 바코드를 화면 안에 맞춰 주세요.</p>
+      <button type="button" class="secondary-button" data-close="barcode-dialog">직접 입력하기</button>
+    </div>
   </dialog>
 
   <dialog id="recipe-dialog" class="dialog recipe-dialog">
     <div class="dialog-content"><button type="button" class="close-button" data-close="recipe-dialog" aria-label="닫기">×</button><div id="recipe-content"></div></div>
   </dialog>
   <div id="toast" class="toast" role="status"></div>
-  <script src="/app.js?v=history-v1" defer></script>
+  <script src="/vendor/zxing/zxing-browser.min.js" defer></script>
+  <script src="/app.js?v=barcode-v2" defer></script>
 </body>
 </html>

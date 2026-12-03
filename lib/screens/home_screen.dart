@@ -59,23 +59,26 @@ class _HomeScreenState extends State<HomeScreen>
       final result = await ApiService.instance.getIngredients(
         _storageTypes[_tabs.index],
       );
-      if (mounted && version == _loadVersion)
+      if (mounted && version == _loadVersion) {
         setState(() {
           _items = result;
           _loading = false;
         });
+      }
     } on DioException catch (error) {
-      if (mounted && version == _loadVersion)
+      if (mounted && version == _loadVersion) {
         setState(() {
           _error = error.message ?? '서버에 연결할 수 없어요.';
           _loading = false;
         });
+      }
     } catch (_) {
-      if (mounted && version == _loadVersion)
+      if (mounted && version == _loadVersion) {
         setState(() {
           _error = '식재료를 불러오지 못했어요.';
           _loading = false;
         });
+      }
     }
   }
 
@@ -365,40 +368,42 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Widget _stat(IconData icon, String label, String value) => Row(
-    children: [
-      Icon(icon, size: 23, color: const Color(0xFF6D8154)),
-      const SizedBox(width: 10),
-      Flexible(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(fontSize: 10, color: Color(0xFF78816E)),
+        children: [
+          Icon(icon, size: 23, color: const Color(0xFF6D8154)),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style:
+                      const TextStyle(fontSize: 10, color: Color(0xFF78816E)),
+                ),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF354D38),
+                  ),
+                ),
+              ],
             ),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF354D38),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ],
-  );
+          ),
+        ],
+      );
 
   Widget _ingredientSliver() {
-    if (_loading)
+    if (_loading) {
       return const SliverToBoxAdapter(
         child: Padding(
           padding: EdgeInsets.all(48),
           child: Center(child: CircularProgressIndicator()),
         ),
       );
-    if (_error != null)
+    }
+    if (_error != null) {
       return SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -422,7 +427,8 @@ class _HomeScreenState extends State<HomeScreen>
           ),
         ),
       );
-    if (_items.isEmpty)
+    }
+    if (_items.isEmpty) {
       return SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.all(30),
@@ -453,6 +459,7 @@ class _HomeScreenState extends State<HomeScreen>
           ),
         ),
       );
+    }
     return SliverList(
       delegate: SliverChildBuilderDelegate(
         (context, index) => Padding(
@@ -513,9 +520,8 @@ class _HomeScreenState extends State<HomeScreen>
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: expired
-                          ? Colors.red.shade100
-                          : Colors.green.shade50,
+                      color:
+                          expired ? Colors.red.shade100 : Colors.green.shade50,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(

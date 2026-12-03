@@ -23,7 +23,8 @@ class Ingredient {
       userId: (json['user_id'] as num).toInt(),
       name: json['name'] as String,
       storageType: json['storage_type'] as String,
-      expireDate: DateTime.parse(json['expire_date'].toString().substring(0, 10)),
+      expireDate:
+          DateTime.parse(json['expire_date'].toString().substring(0, 10)),
       dDay: (json['dDay'] as num).toInt(),
       consumedAt: json['consumed_at']?.toString(),
     );

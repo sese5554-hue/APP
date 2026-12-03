@@ -2,6 +2,12 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $projectRoot
 
+if (-not (Test-Path (Join-Path $projectRoot 'node_modules\@zxing\browser\umd\zxing-browser.min.js'))) {
+  Write-Host 'Installing the browser barcode scanner...'
+  & npm.cmd install --cache (Join-Path $projectRoot '.npm-cache')
+  if ($LASTEXITCODE -ne 0) { throw 'Could not install the browser barcode scanner.' }
+}
+
 $serverReady = $false
 try {
   $response = Invoke-WebRequest -Uri 'http://127.0.0.1:3000/' -UseBasicParsing -TimeoutSec 2

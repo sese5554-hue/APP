@@ -6,7 +6,8 @@ import '../models/ingredient.dart';
 class NotificationService {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
-  final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
+  final FlutterLocalNotificationsPlugin _plugin =
+      FlutterLocalNotificationsPlugin();
   bool _initialized = false;
 
   Future<void> initialize() async {
@@ -18,28 +19,40 @@ class NotificationService {
       iOS: DarwinInitializationSettings(),
     );
     await _plugin.initialize(settings);
-    await _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
-    await _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()?.requestPermissions(alert: true, badge: true, sound: true);
+    await _plugin
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>()
+        ?.requestNotificationsPermission();
+    await _plugin
+        .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin>()
+        ?.requestPermissions(alert: true, badge: true, sound: true);
     _initialized = true;
   }
 
   Future<void> scheduleFor(Ingredient ingredient) async {
     final expiry = ingredient.expireDate;
     for (final daysBefore in [3, 1]) {
-      final day = DateTime(expiry.year, expiry.month, expiry.day).subtract(Duration(days: daysBefore));
-      final scheduled = tz.TZDateTime(tz.local, day.year, day.month, day.day, 10);
+      final day = DateTime(expiry.year, expiry.month, expiry.day)
+          .subtract(Duration(days: daysBefore));
+      final scheduled =
+          tz.TZDateTime(tz.local, day.year, day.month, day.day, 10);
       if (!scheduled.isAfter(tz.TZDateTime.now(tz.local))) continue;
       await _plugin.zonedSchedule(
         ingredient.id * 10 + daysBefore,
         '유통기한이 다가와요',
-        '${ingredient.name} 유통기한이 ${daysBefore}일 남았어요.',
+        '${ingredient.name} 유통기한이 $daysBefore일 남았어요.',
         scheduled,
         const NotificationDetails(
-          android: AndroidNotificationDetails('expiry_reminders', '유통기한 알림', channelDescription: '식재료 유통기한 알림', importance: Importance.high, priority: Priority.high),
+          android: AndroidNotificationDetails('expiry_reminders', '유통기한 알림',
+              channelDescription: '식재료 유통기한 알림',
+              importance: Importance.high,
+              priority: Priority.high),
           iOS: DarwinNotificationDetails(),
         ),
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
       );
     }
   }

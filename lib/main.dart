@@ -62,8 +62,7 @@ class CleanPlateApp extends StatelessWidget {
                           ],
                         )
                       : null,
-                  clipBehavior:
-                      isDesktopPreview ? Clip.antiAlias : Clip.none,
+                  clipBehavior: isDesktopPreview ? Clip.antiAlias : Clip.none,
                   child: MediaQuery(
                     data: MediaQuery.of(context).copyWith(
                       size: Size(width, height),

@@ -17,6 +17,12 @@
   const content = document.querySelector('#content');
   const toast = document.querySelector('#toast');
   const addDialog = document.querySelector('#add-dialog');
+  const barcodeDialog = document.querySelector('#barcode-dialog');
+  const barcodeVideo = document.querySelector('#barcode-video');
+  const barcodeButton = document.querySelector('#barcode-open');
+  let barcodeStream = null;
+  let barcodeControls = null;
+  let barcodeFrame = null;
   const recipeDialog = document.querySelector('#recipe-dialog');
   const authScreen = document.querySelector('#auth-screen');
   const appScreen = document.querySelector('#app-screen');
@@ -391,6 +397,7 @@
     document.querySelector('#ingredient-dialog-label').textContent = 'ADD INGREDIENT';
     document.querySelector('#ingredient-dialog-title').textContent = '식재료 등록';
     document.querySelector('#ingredient-submit').textContent = '등록하기';
+    barcodeButton.hidden = false;
     document.querySelector('#add-form').reset();
     document.querySelector('#storage-type').value = storage;
     const date = new Date();
@@ -405,11 +412,126 @@
     document.querySelector('#ingredient-dialog-label').textContent = 'EDIT INGREDIENT';
     document.querySelector('#ingredient-dialog-title').textContent = '식재료 수정';
     document.querySelector('#ingredient-submit').textContent = '수정하기';
+    barcodeButton.hidden = true;
     document.querySelector('#ingredient-name').value = item.name;
     document.querySelector('#storage-type').value = item.storage_type;
     document.querySelector('#expire-date').value = String(item.expire_date).slice(0, 10);
     addDialog.showModal();
     setTimeout(() => document.querySelector('#ingredient-name').focus(), 30);
+  }
+
+  function stopBarcodeScanner() {
+    if (barcodeFrame !== null) cancelAnimationFrame(barcodeFrame);
+    barcodeFrame = null;
+    if (barcodeControls) barcodeControls.stop();
+    barcodeControls = null;
+    if (barcodeStream) barcodeStream.getTracks().forEach(track => track.stop());
+    barcodeStream = null;
+    barcodeVideo.srcObject = null;
+  }
+
+  async function lookupBarcode(barcode) {
+    if (!/^\d{8,14}$/.test(barcode)) {
+      showToast('상품 바코드를 읽지 못했어요. 이름을 직접 입력해 주세요.');
+      document.querySelector('#ingredient-name').focus();
+      return;
+    }
+
+    barcodeButton.disabled = true;
+    barcodeButton.textContent = '상품 정보 확인 중…';
+    try {
+      const product = await request(`/api/products/barcode/${encodeURIComponent(barcode)}`);
+      document.querySelector('#ingredient-name').value = product.name;
+      document.querySelector('#ingredient-name').focus();
+      showToast('상품명을 불러왔어요. 포장지의 유통기한을 확인해 주세요.');
+    } catch (error) {
+      const notFound = error.message.includes('찾을 수 없습니다');
+      showToast(notFound
+        ? '상품을 찾지 못했어요. 이름을 직접 입력해 주세요.'
+        : '상품 정보를 불러오지 못했어요. 이름을 직접 입력해 주세요.');
+      document.querySelector('#ingredient-name').focus();
+    } finally {
+      barcodeButton.disabled = false;
+      barcodeButton.textContent = '▦ 바코드로 상품명 입력';
+    }
+  }
+
+  async function openBarcodeScanner() {
+    try {
+      barcodeDialog.showModal();
+
+      if (window.ZXingBrowser?.BrowserMultiFormatOneDReader) {
+        const reader = new ZXingBrowser.BrowserMultiFormatOneDReader();
+        let handled = false;
+        const controls = await reader.decodeFromConstraints(
+          {
+            audio: false,
+            video: { facingMode: { ideal: 'environment' } },
+          },
+          barcodeVideo,
+          (result) => {
+            if (!result || handled) return;
+            handled = true;
+            const barcode = result.getText();
+            stopBarcodeScanner();
+            barcodeDialog.close();
+            void lookupBarcode(barcode);
+          },
+        );
+        barcodeControls = controls;
+        if (handled || !barcodeDialog.open) stopBarcodeScanner();
+        return;
+      }
+
+      if (typeof window.BarcodeDetector === 'undefined' ||
+          !navigator.mediaDevices?.getUserMedia) {
+        barcodeDialog.close();
+        showToast('카메라 스캔을 사용할 수 없어요. 상품명을 직접 입력해 주세요.');
+        return;
+      }
+
+      const supported = await window.BarcodeDetector.getSupportedFormats();
+      const formats = ['ean_13', 'ean_8', 'upc_a', 'upc_e']
+        .filter(format => supported.includes(format));
+      if (!formats.length) {
+        barcodeDialog.close();
+        showToast('지원하는 바코드 형식이 없어요. 상품명을 직접 입력해 주세요.');
+        return;
+      }
+
+      const detector = new window.BarcodeDetector({ formats });
+      barcodeStream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: 'environment' } },
+      });
+      barcodeVideo.srcObject = barcodeStream;
+      await barcodeVideo.play();
+
+      const scan = async () => {
+        if (!barcodeDialog.open || !barcodeStream) return;
+        try {
+          const results = await detector.detect(barcodeVideo);
+          if (results.length && results[0].rawValue) {
+            const barcode = results[0].rawValue;
+            stopBarcodeScanner();
+            barcodeDialog.close();
+            void lookupBarcode(barcode);
+            return;
+          }
+        } catch (_) {
+          stopBarcodeScanner();
+          barcodeDialog.close();
+          showToast('바코드를 읽지 못했어요. 상품명을 직접 입력해 주세요.');
+          return;
+        }
+        barcodeFrame = requestAnimationFrame(scan);
+      };
+      scan();
+    } catch (_) {
+      stopBarcodeScanner();
+      if (barcodeDialog.open) barcodeDialog.close();
+      showToast('카메라를 사용할 수 없어요. 권한을 확인하거나 상품명을 직접 입력해 주세요.');
+    }
   }
 
   async function deleteItem(item) {
@@ -555,6 +677,8 @@
 
   document.querySelector('#add-open').addEventListener('click', openAdd);
   document.querySelector('#add-inline').addEventListener('click', openAdd);
+  barcodeButton.addEventListener('click', openBarcodeScanner);
+  barcodeDialog.addEventListener('close', stopBarcodeScanner);
   document.querySelector('#search').addEventListener('input', render);
   document.querySelector('#sort').addEventListener('change', render);
   document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => document.getElementById(button.dataset.close).close()));
